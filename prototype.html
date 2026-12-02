@@ -257,6 +257,15 @@ body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
 .rec-amt .k{font-size:10.5px;color:var(--t3);}
 .rec-amt b{font-size:18px;font-weight:600;letter-spacing:-.3px;font-variant-numeric:tabular-nums;}
 .rec-amt b.neg{color:var(--danger);}
+/* 金额构成：采购单 / 退货单 / 费用单 */
+.split{display:flex;align-items:stretch;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line-2);}
+.split .c{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.split .c+.c{padding-left:11px;margin-left:11px;border-left:1px solid var(--line);}
+.split .k{font-size:10px;color:var(--t3);letter-spacing:.2px;white-space:nowrap;}
+.split .v{font-size:12px;font-weight:600;color:var(--t1);letter-spacing:-.2px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.split .v.neg{color:var(--danger);}
+.split.plain{margin-top:0;padding-top:0;border-top:0;}
 .rec-meta{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line-2);
   display:flex;justify-content:space-between;font-size:11px;color:var(--t3);letter-spacing:.1px;}
 .rec-biz{display:inline-block;background:#FAF6F3;color:var(--t2);border-radius:5px;padding:2px 7px;
@@ -777,6 +786,10 @@ body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
     <section class="page" id="page-sup-detail">
       <div class="body">
         <div class="d-head" id="sdHead" data-el="S3-01"></div>
+        <div class="card" data-el="S3-02b">
+          <div class="card-hd">金额构成<span class="right">采购 / 退货 / 费用</span></div>
+          <div class="split plain" id="sdSplit" style="padding:0 15px 14px;"></div>
+        </div>
         <div class="card" data-el="S3-02">
           <div class="card-hd">纵览<span class="right">9 项</span></div>
           <dl class="kv2" id="sdOverview"></dl>
@@ -855,7 +868,7 @@ body{font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
       <div class="body">
         <div class="d-head" id="cdHead" data-el="C3-01"></div>
         <div class="card" data-el="C3-02">
-          <div class="card-hd">总揽<span class="right">9 项</span></div>
+          <div class="card-hd">总揽<span class="right">8 项</span></div>
           <dl class="kv2" id="cdOverview"></dl>
         </div>
         <div class="card-hd" style="padding:2px 2px 8px;" data-el="C3-03">单据汇总<span class="right" id="cdDocCount"></span></div>
@@ -1251,7 +1264,7 @@ const SUPS = [
   {
     id:'SB2026110000236', company:'杭州食堂采配有限公司', biz:'食堂自营业务线', creator:'陈影',
     supCode:'16127098', supName:'杭州味氏食品有限公司', time:'2026-11-12 09:12',
-    status:'待确认', amount:48620.50, note:'11 月上半月采购对账，含场地租赁费用', period:'2026-11-01 ~ 2026-11-15',
+    status:'待确认', amount:49820.50, note:'11 月上半月采购对账，含场地租赁费用', period:'2026-11-01 ~ 2026-11-15',
     ticket:false, due:'2026-11-30',
     docs:[
       { type:'采购单', no:'PO2026110000162', time:'2026-11-02', biz:'食堂自营业务线', buyer:'王涛',
@@ -1795,7 +1808,7 @@ const MSGS = [
   { id:'m1', t:'对账单 SB2026110000236 待你确认', d:'供应商对账单 · 10 分钟前', unread:true,
     mod:'供应商对账单', from:'系统自动',
     date:'2026-11-16 09:12', app:'#/sup-list',
-    body:'杭州味氏食品有限公司 11 月上半月对账单已生成，对账总额 ¥48,620.50，含单据 3 条、费用 1 条。请在 PC 端「财务 › 对账单（供应商）」确认。' },
+    body:'杭州味氏食品有限公司 11 月上半月对账单已生成，对账总额 ¥49,820.50，含单据 3 条、费用 1 条。请在 PC 端「财务 › 对账单（供应商）」确认。' },
   { id:'m2', t:'退货单 SRO2026111100002 已提交会审', d:'退货退款 · 1 小时前', unread:true,
     mod:'退货退款', from:'陈影',
     date:'2026-11-16 08:20', app:'#/council',
@@ -2636,6 +2649,22 @@ function bindCpt(){
 }
 
 /* ================= 供应商对账单：列表 ================= */
+/* 金额构成：按单据类型拆采购 / 退货，费用单单独汇总 */
+function supSplit(s){
+  const sp = { purchase:0, ret:0, fee:0 };
+  (s.docs || []).forEach(d=>{
+    if (String(d.type || '').includes('退货')) sp.ret += Math.abs(d.recon || 0);
+    else sp.purchase += (d.recon || 0);
+  });
+  (s.fees || []).forEach(f=> sp.fee += (f.recon || 0));
+  return sp;
+}
+function splitRows(s){
+  const sp = supSplit(s);
+  return `<div class="c"><span class="k">采购单金额</span><span class="v">${money(sp.purchase)}</span></div>` +
+    `<div class="c"><span class="k">退货单金额</span><span class="v ${sp.ret ? 'neg' : ''}">${sp.ret ? money(-sp.ret) : money(0)}</span></div>` +
+    `<div class="c"><span class="k">费用单金额</span><span class="v">${money(sp.fee)}</span></div>`;
+}
 function supFiltered(){
   const kw = (supCond.kw || '').trim().toLowerCase();
   return SUPS.filter(s=>{
@@ -2655,6 +2684,7 @@ function supCard(s){
     <div class="rec-sub">${s.supCode} · ${s.supName}</div>
     <div class="rec-sub" style="margin-top:3px;"><span class="rec-biz">${s.biz}</span></div>
     <div class="rec-amt"><span class="k">对账单金额</span><b class="${amtCls}">${money(s.amount)}</b></div>
+    <div class="split" data-el="S1-05">${splitRows(s)}</div>
     <div class="rec-meta"><span>单据时间 ${s.time}</span><span>创建人 ${s.creator}</span></div>
     <div class="rec-note">备注：${s.note || '—'}</div>
   </div>`;
@@ -2702,7 +2732,7 @@ function renderSupDetail(id, expandFirst){
   $('#sdHead').innerHTML = `
     <div class="r1"><span class="no">${s.id}</span><span class="st">${s.status}</span></div>
     <div class="amt"><small>对账总额</small>${money(s.amount)}</div>
-    <div class="sub">对账期间 ${s.period} · 到期 ${s.due}</div>`;
+    <div class="sub">对账期间 ${s.period}</div>`;
   $('#sdOverview').innerHTML = [
     ['公司名称', s.company, 'full'],
     ['业务线', s.biz], ['供应商编号', s.supCode],
@@ -2711,6 +2741,8 @@ function renderSupDetail(id, expandFirst){
     ['对账期间', s.period, 'full'],
     ['是否票扣', s.ticket ? '是' : '否'], ['单据备注', s.note || '—', 'full wrap']
   ].map(([k,v,cls])=>`<div class="row ${cls || ''}"><dt>${k}</dt><dd class="wrap">${v}</dd></div>`).join('');
+
+  $('#sdSplit').innerHTML = splitRows(s);
 
   $('#sdTabDoc').textContent = `单据汇总 ${s.docs.length}`;
   $('#sdTabFee').textContent = `费用汇总 ${s.fees.length}`;
@@ -2727,7 +2759,7 @@ function renderSupDetail(id, expandFirst){
   $('#sdBottom').innerHTML = `
     <div class="r">已引用单据 ${s.docs.length} 条<span class="sp">·</span>已引用费用 ${s.fees.length} 条
       <b>${money(s.amount)}</b></div>
-    <div class="r note">到期 ${s.due} · 整页只读，确认与调整请到 PC 端</div>`;
+    <div class="r note">整页只读，确认与调整请到 PC 端</div>`;
 
   bindDocExpand('#sdDocs');
   bindDocExpand('#sdFees');
@@ -2870,14 +2902,14 @@ function renderCusDetail(id, expandFirst){
   $('#cdHead').innerHTML = `
     <div class="r1"><span class="no">${c.id}</span><span class="st">${c.status}</span></div>
     <div class="amt"><small>对账总额</small>${money(c.amount)}</div>
-    <div class="sub">对账期间 ${c.period} · 到期 ${c.due}</div>`;
+    <div class="sub">对账期间 ${c.period}</div>`;
   $('#cdOverview').innerHTML = [
     ['公司名称', c.company, 'full'],
     ['结算客户', `${c.custCode}-${c.custName}`, 'full'],
     ['对账金额', money(c.amount)], ['创建时间', c.time],
     ['对账期间', c.period, 'full'],
     ['仅一致客户', c.onlySame ? '是' : '否'], ['创建人', c.creator],
-    ['对账到期日', c.due], ['单据备注', c.note || '—', 'full wrap']
+    ['单据备注', c.note || '—', 'full wrap']
   ].map(([k,v,cls])=>`<div class="row ${cls || ''}"><dt>${k}</dt><dd class="wrap">${v}</dd></div>`).join('');
 
   const single = c.docs.length === 1;
@@ -2885,7 +2917,7 @@ function renderCusDetail(id, expandFirst){
   $('#cdDocs').innerHTML = c.docs.map((d, i)=> cusDocCard(d, i, (single || expandFirst) && i === 0)).join('');
   $('#cdBottom').innerHTML = `
     <div class="r">对账总额<b>${money(c.amount)}</b></div>
-    <div class="r note">到期 ${c.due} · 只读，确认与收款请到 PC「财务 › 对账单（客户）」</div>`;
+    <div class="r note">只读，确认与收款请到 PC「财务 › 对账单（客户）」</div>`;
   bindDocExpand('#cdDocs');
 }
 
